@@ -1,37 +1,76 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import AppShell from "@/components/layout/AppShell";
-import { ContentItem, createContentItem, getContentItems } from "@/services/content";
+import {
+  ContentItem,
+  createContentItem,
+  getContentItems,
+} from "@/services/content";
+
+const platforms = [
+  "YouTube Shorts",
+  "TikTok",
+  "Instagram Reels",
+  "YouTube Longform",
+];
 
 export default function TrendsPage() {
   const [items, setItems] = useState<ContentItem[]>([]);
   const [title, setTitle] = useState("");
   const [niche, setNiche] = useState("");
-  const [platform, setPlatform] = useState("YouTube Shorts");
+  const [platform, setPlatform] = useState(platforms[0]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function loadItems() {
-    const data = await getContentItems();
-    setItems(data);
+    try {
+      setError("");
+      setLoading(true);
+      const data = await getContentItems();
+      setItems(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load ideas.");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    await createContentItem({
-      title,
-      niche,
-      platform,
-      stage: "idea",
-      status: "new",
-      score: 80,
-    });
+    const cleanTitle = title.trim();
+    const cleanNiche = niche.trim();
 
-    setTitle("");
-    setNiche("");
-    setPlatform("YouTube Shorts");
+    if (!cleanTitle) {
+      setError("Idea title is required.");
+      return;
+    }
 
-    await loadItems();
+    try {
+      setError("");
+      setSaving(true);
+
+      const newItem = await createContentItem({
+        title: cleanTitle,
+        niche: cleanNiche || undefined,
+        platform,
+        stage: "idea",
+        status: "new",
+        score: 80,
+      });
+
+      setItems((current) => [newItem, ...current]);
+      setTitle("");
+      setNiche("");
+      setPlatform(platforms[0]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save idea.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   useEffect(() => {
@@ -40,66 +79,136 @@ export default function TrendsPage() {
 
   return (
     <AppShell>
-      <section className="p-10">
-        <h1 className="text-4xl font-bold">Trends</h1>
-        <p className="mt-3 text-zinc-400">
-          Save real content ideas to Supabase.
-        </p>
+      <section className="p-6 md:p-10">
+        <div>
+          <p className="text-sm font-medium uppercase tracking-[0.3em] text-zinc-500">
+            Content Intelligence
+          </p>
+          <h1 className="mt-3 text-4xl font-bold text-white">Trends</h1>
+          <p className="mt-3 max-w-2xl text-zinc-400">
+            Capture content opportunities and send them into the MediaOS
+            production pipeline.
+          </p>
+        </div>
 
         <form
           onSubmit={handleCreate}
-          className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-6"
+          className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-6 shadow-2xl shadow-black/20"
         >
-          <h2 className="text-xl font-semibold">Add Content Idea</h2>
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-white">
+                Add Content Idea
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                Start with a strong title. The AI workers will handle the rest.
+              </p>
+            </div>
 
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-white px-5 py-3 font-semibold text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving ? "Saving..." : "Save Idea"}
+            </button>
+          </div>
+
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
             <input
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-white outline-none"
+              className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-white outline-none transition placeholder:text-zinc-600 focus:border-zinc-500"
               placeholder="Idea title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              disabled={saving}
               required
             />
 
             <input
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-white outline-none"
-              placeholder="Niche"
+              className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-white outline-none transition placeholder:text-zinc-600 focus:border-zinc-500"
+              placeholder="Niche e.g. AI tools, football, cars"
               value={niche}
               onChange={(e) => setNiche(e.target.value)}
+              disabled={saving}
             />
 
             <select
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-white outline-none"
+              className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-white outline-none transition focus:border-zinc-500"
               value={platform}
               onChange={(e) => setPlatform(e.target.value)}
+              disabled={saving}
             >
-              <option>YouTube Shorts</option>
-              <option>TikTok</option>
-              <option>Instagram Reels</option>
-              <option>YouTube Longform</option>
+              {platforms.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
             </select>
           </div>
-
-          <button className="mt-5 rounded-xl bg-white px-5 py-3 font-semibold text-black">
-            Save Idea
-          </button>
         </form>
 
-        <div className="mt-8 space-y-4">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6"
-            >
-              <h2 className="text-xl font-semibold">{item.title}</h2>
-              <p className="mt-2 text-sm text-zinc-500">
-                {item.niche || "No niche"} • {item.platform || "No platform"}
-              </p>
-              <span className="mt-4 inline-block rounded-full bg-blue-500/10 px-3 py-1 text-xs text-blue-400">
-                {item.stage}
-              </span>
+        {error && (
+          <div className="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            {error}
+          </div>
+        )}
+
+        <div className="mt-8">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-white">Saved Ideas</h2>
+            <span className="rounded-full border border-zinc-800 px-3 py-1 text-xs text-zinc-400">
+              {items.length} total
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 text-zinc-400">
+              Loading ideas...
             </div>
-          ))}
+          ) : items.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 p-8 text-center">
+              <h3 className="text-lg font-semibold text-white">
+                No ideas saved yet
+              </h3>
+              <p className="mt-2 text-sm text-zinc-500">
+                Add your first content idea above.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {items.map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 transition hover:border-zinc-700"
+                >
+                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                    <div>
+                      <h3 className="text-xl font-semibold text-white">
+                        {item.title}
+                      </h3>
+
+                      <p className="mt-2 text-sm text-zinc-500">
+                        {item.niche || "No niche"} •{" "}
+                        {item.platform || "No platform"}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-400">
+                        {item.stage}
+                      </span>
+
+                      <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
+                        {item.status}
+                      </span>
+
+                      <span className="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-400">
+                        Score {item.score ?? 0}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </AppShell>

@@ -10,25 +10,20 @@ export type ContentItem = {
   status: string;
   score: number | null;
   notes: string | null;
+  research_notes: string | null;
+  script: string | null;
+  thumbnail_prompt: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  seo_keywords: string | null;
+  hashtags: string | null;
+  video_prompt: string | null;
+  publish_url: string | null;
   created_at: string;
+  updated_at: string | null;
 };
 
-export async function getContentItems() {
-  const supabase = createClient();
-
-  const { data, error } = await supabase
-    .from("content_items")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return data as ContentItem[];
-}
-
-export async function createContentItem(input: {
+type CreateContentItemInput = {
   title: string;
   niche?: string;
   platform?: string;
@@ -36,35 +31,86 @@ export async function createContentItem(input: {
   status?: string;
   score?: number;
   notes?: string;
-}) {
+};
+
+type UpdateContentItemInput = Partial<Omit<ContentItem, "id" | "user_id" | "created_at">>;
+
+export async function getContentItems() {
   const supabase = createClient();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    throw new Error("User not authenticated");
-  }
+  if (!user) throw new Error("User not authenticated. Please login again.");
+
+  const { data, error } = await supabase
+    .from("content_items")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  return data as ContentItem[];
+}
+
+export async function createContentItem(input: CreateContentItemInput) {
+  const supabase = createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) throw new Error("User not authenticated. Please login again.");
+
+  const cleanTitle = input.title.trim();
+  if (!cleanTitle) throw new Error("Title is required.");
 
   const { data, error } = await supabase
     .from("content_items")
     .insert({
       user_id: user.id,
-      title: input.title,
-      niche: input.niche ?? null,
-      platform: input.platform ?? null,
+      title: cleanTitle,
+      niche: input.niche?.trim() || null,
+      platform: input.platform?.trim() || null,
       stage: input.stage ?? "idea",
-      status: input.status ?? "draft",
+      status: input.status ?? "new",
       score: input.score ?? 0,
-      notes: input.notes ?? null,
+      notes: input.notes?.trim() || null,
     })
-    .select()
+    .select("*")
     .single();
 
-  if (error) {
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
+
+  return data as ContentItem;
+}
+
+export async function updateContentItem(
+  id: string,
+  input: UpdateContentItemInput
+) {
+  const supabase = createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) throw new Error("User not authenticated. Please login again.");
+
+  const { data, error } = await supabase
+    .from("content_items")
+    .update({
+      ...input,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+
+  if (error) throw new Error(error.message);
 
   return data as ContentItem;
 }
