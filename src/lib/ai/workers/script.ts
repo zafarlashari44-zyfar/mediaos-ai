@@ -1,6 +1,6 @@
-import { getAIClient, AI_MODEL } from "../provider";
 import { parseAIJson } from "../parser";
 import { scriptPrompt } from "../prompts/script";
+import { generateAIText } from "../provider";
 import { ScriptResult } from "../types";
 
 export async function scriptWorker(
@@ -9,12 +9,9 @@ export async function scriptWorker(
   platform: string,
   research: string
 ): Promise<ScriptResult> {
-  const client = getAIClient();
+  const text = await generateAIText(
+    scriptPrompt(title, niche, platform, research)
+  );
 
-  const response = await client.responses.create({
-    model: AI_MODEL,
-    input: scriptPrompt(title, niche, platform, research),
-  });
-
-  return parseAIJson<ScriptResult>(response.output_text);
+  return parseAIJson<ScriptResult>(text);
 }

@@ -33,7 +33,9 @@ type CreateContentItemInput = {
   notes?: string;
 };
 
-type UpdateContentItemInput = Partial<Omit<ContentItem, "id" | "user_id" | "created_at">>;
+type UpdateContentItemInput = Partial<
+  Omit<ContentItem, "id" | "user_id" | "created_at">
+>;
 
 export async function getContentItems() {
   const supabase = createClient();
@@ -53,6 +55,27 @@ export async function getContentItems() {
   if (error) throw new Error(error.message);
 
   return data as ContentItem[];
+}
+
+export async function getContentItemById(id: string) {
+  const supabase = createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) throw new Error("User not authenticated. Please login again.");
+
+  const { data, error } = await supabase
+    .from("content_items")
+    .select("*")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  return data as ContentItem;
 }
 
 export async function createContentItem(input: CreateContentItemInput) {

@@ -1,6 +1,6 @@
-
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import AppShell from "@/components/layout/AppShell";
 import {
@@ -23,6 +23,7 @@ export default function TrendsPage() {
   const [platform, setPlatform] = useState(platforms[0]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [generatingId, setGeneratingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   async function loadItems() {
@@ -73,6 +74,35 @@ export default function TrendsPage() {
     }
   }
 
+  async function handleGenerate(itemId: string) {
+    try {
+      setError("");
+      setGeneratingId(itemId);
+
+      const response = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ itemId }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Generation failed.");
+      }
+
+      setItems((current) =>
+        current.map((item) => (item.id === itemId ? data.item : item))
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Generation failed.");
+    } finally {
+      setGeneratingId(null);
+    }
+  }
+
   useEffect(() => {
     loadItems();
   }, []);
@@ -86,8 +116,8 @@ export default function TrendsPage() {
           </p>
           <h1 className="mt-3 text-4xl font-bold text-white">Trends</h1>
           <p className="mt-3 max-w-2xl text-zinc-400">
-            Capture content opportunities and send them into the MediaOS
-            production pipeline.
+            Capture content opportunities and turn them into publish-ready
+            assets.
           </p>
         </div>
 
@@ -101,7 +131,8 @@ export default function TrendsPage() {
                 Add Content Idea
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
-                Start with a strong title. The AI workers will handle the rest.
+                Start with a strong title. MediaOS can generate the full content
+                package.
               </p>
             </div>
 
@@ -175,11 +206,12 @@ export default function TrendsPage() {
           ) : (
             <div className="grid gap-4">
               {items.map((item) => (
-                <article
+                <Link
+                  href={`/content/${item.id}`}
                   key={item.id}
-                  className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 transition hover:border-zinc-700"
+                  className="block rounded-2xl border border-zinc-800 bg-zinc-900 p-6 transition hover:border-zinc-600 hover:shadow-xl"
                 >
-                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                  <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
                     <div>
                       <h3 className="text-xl font-semibold text-white">
                         {item.title}
@@ -189,23 +221,38 @@ export default function TrendsPage() {
                         {item.niche || "No niche"} •{" "}
                         {item.platform || "No platform"}
                       </p>
+
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-400">
+                          {item.stage}
+                        </span>
+
+                        <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
+                          {item.status}
+                        </span>
+
+                        <span className="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-400">
+                          Score {item.score ?? 0}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-400">
-                        {item.stage}
-                      </span>
-
-                      <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
-                        {item.status}
-                      </span>
-
-                      <span className="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-400">
-                        Score {item.score ?? 0}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleGenerate(item.id);
+                      }}
+                      disabled={generatingId === item.id}
+                      className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {generatingId === item.id
+                        ? "Generating..."
+                        : "Generate Everything"}
+                    </button>
                   </div>
-                </article>
+                </Link>
               ))}
             </div>
           )}

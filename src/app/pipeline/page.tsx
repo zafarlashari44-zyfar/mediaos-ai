@@ -1,6 +1,7 @@
 // src/app/pipeline/page.tsx
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import AppShell from "@/components/layout/AppShell";
 import { ContentItem, getContentItems } from "@/services/content";
@@ -123,16 +124,17 @@ export default function PipelinePage() {
                   ) : (
                     <div className="space-y-3">
                       {stage.items.slice(0, 4).map((item) => (
-                        <div
+                        <Link
+                          href={`/content/${item.id}`}
                           key={item.id}
-                          className="rounded-xl border border-zinc-800 bg-zinc-950 p-4"
+                          className="block rounded-xl border border-zinc-800 bg-zinc-950 p-4 transition hover:border-zinc-600 hover:bg-zinc-900"
                         >
                           <p className="font-medium text-white">{item.title}</p>
                           <p className="mt-1 text-xs text-zinc-500">
                             {item.platform || "No platform"} •{" "}
                             {item.status || "No status"}
                           </p>
-                        </div>
+                        </Link>
                       ))}
 
                       {stage.items.length > 4 && (
