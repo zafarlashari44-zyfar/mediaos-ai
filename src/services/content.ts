@@ -1,3 +1,4 @@
+import type { ScenePlan } from "@/lib/ai/scene-types";
 import { createClient } from "@/lib/supabase/client";
 
 export type ContentItem = {
@@ -18,9 +19,11 @@ export type ContentItem = {
   seo_keywords: string | null;
   hashtags: string | null;
   video_prompt: string | null;
+  scene_plan: ScenePlan | null;
   publish_url: string | null;
   created_at: string;
   updated_at: string | null;
+  voiceover_url: string | null;
 };
 
 type CreateContentItemInput = {

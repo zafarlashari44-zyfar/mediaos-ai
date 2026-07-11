@@ -1,8 +1,4 @@
-import OpenAI from "openai";
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+import { generateAIText } from "@/lib/ai/provider";
 
 export type TrendIdea = {
   title: string;
@@ -12,61 +8,112 @@ export type TrendIdea = {
   notes: string;
 };
 
+type TrendIdeasResponse = {
+  ideas: TrendIdea[];
+};
+
+function extractJson(text: string): string {
+  const cleaned = text
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+
+  if (firstBrace === -1 || lastBrace === -1) {
+    throw new Error("Trend Hunter returned invalid JSON.");
+  }
+
+  return cleaned.slice(firstBrace, lastBrace + 1);
+}
+
 export async function generateTrendIdeas(input: {
   niche: string;
   platform: string;
 }): Promise<TrendIdea[]> {
-  if (!process.env.OPENAI_API_KEY) {
-    throw new Error("Missing OPENAI_API_KEY");
+  const niche = input.niche.trim();
+  const platform = input.platform.trim();
+
+  if (!niche) {
+    throw new Error("Niche is required.");
   }
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    temperature: 0.8,
-    response_format: { type: "json_object" },
-    messages: [
-      {
-        role: "system",
-        content:
-          "You are Trend Hunter, an AI worker for a media automation company. Return only valid JSON in this exact shape: { \"ideas\": [...] }",
-      },
-      {
-        role: "user",
-        content: `
-Generate 5 profitable short-form content ideas.
+  if (!platform) {
+    throw new Error("Platform is required.");
+  }
 
-Niche: ${input.niche}
-Platform: ${input.platform}
+  const prompt = `
+You are Trend Hunter, an AI content strategist.
 
-Return JSON only in this exact format:
+Generate exactly 5 strong content ideas for:
+
+Niche: ${niche}
+Platform: ${platform}
+
+Requirements:
+- Ideas must be specific and clickable.
+- Avoid duplicate or vague ideas.
+- Score each idea from 0 to 100.
+- Higher scores mean stronger viral, search, and audience potential.
+- Notes must briefly explain why the idea may perform well.
+- Return valid JSON only.
+- Do not use Markdown.
+- Do not wrap the response in code fences.
+
+Return exactly this structure:
 
 {
   "ideas": [
     {
-      "title": "idea title",
-      "niche": "${input.niche}",
-      "platform": "${input.platform}",
+      "title": "Specific content title",
+      "niche": "${niche}",
+      "platform": "${platform}",
       "score": 85,
-      "notes": "why this idea can perform well"
+      "notes": "Short explanation of why this idea can perform well."
     }
   ]
 }
-        `,
-      },
-    ],
-  });
+`;
 
-  const text = response.choices[0]?.message?.content;
+  const responseText = await generateAIText(prompt);
 
-  if (!text) {
-    throw new Error("No response from AI");
+  let parsed: TrendIdeasResponse;
+
+  try {
+    parsed = JSON.parse(extractJson(responseText)) as TrendIdeasResponse;
+  } catch {
+    throw new Error("Trend Hunter returned malformed JSON.");
   }
-
-  const parsed = JSON.parse(text) as { ideas: TrendIdea[] };
 
   if (!Array.isArray(parsed.ideas)) {
-    throw new Error("Invalid AI response format");
+    throw new Error("Trend Hunter response does not contain an ideas array.");
   }
 
-  return parsed.ideas;
+  const ideas = parsed.ideas
+    .filter(
+      (idea) =>
+        typeof idea?.title === "string" &&
+        idea.title.trim().length > 0
+    )
+    .slice(0, 5)
+    .map((idea) => ({
+      title: idea.title.trim(),
+      niche: idea.niche?.trim() || niche,
+      platform: idea.platform?.trim() || platform,
+      score: Math.max(
+        0,
+        Math.min(100, Number(idea.score) || 70)
+      ),
+      notes:
+        idea.notes?.trim() ||
+        "AI-generated content idea based on the selected niche and platform.",
+    }));
+
+  if (ideas.length === 0) {
+    throw new Error("Trend Hunter did not return any valid ideas.");
+  }
+
+  return ideas;
 }

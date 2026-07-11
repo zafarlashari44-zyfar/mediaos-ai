@@ -173,7 +173,7 @@ export default function TrendsPage() {
 
                       <p className="mt-2 text-sm text-zinc-500">
                         {item.niche || "No niche"} •{" "}
-                        {item.platform || "No platform"}
+{item.platform || "No platform"}
                       </p>
 
                       {item.notes && (

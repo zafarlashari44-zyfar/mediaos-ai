@@ -1,31 +1,55 @@
-
 export function videoPrompt(
   title: string,
   niche: string,
   platform: string,
   script: string
-) {
+): string {
   return `
-Return valid JSON only.
+You are a professional video production planner.
 
-Create a video production plan for this short-form content.
+Create a production plan for the following content.
 
-Title: ${title}
-Niche: ${niche}
-Platform: ${platform}
+TITLE:
+${title}
 
-Script:
+NICHE:
+${niche}
+
+PLATFORM:
+${platform}
+
+SCRIPT:
 ${script}
 
-JSON shape:
+Return valid JSON only.
+
+Use exactly this JSON structure:
+
 {
-  "concept": "overall visual concept",
-  "shotList": ["scene 1", "scene 2", "scene 3"],
-  "voiceTiming": ["0-3s timing note", "3-10s timing note"],
-  "brollIdeas": ["b-roll idea 1", "b-roll idea 2"],
-  "editingNotes": "editing direction, pacing, subtitles, transitions",
-  "musicStyle": "music/sound design style"
+  "concept": "A short description of the overall video concept.",
+  "shotList": [
+    "Shot 1 description",
+    "Shot 2 description"
+  ],
+  "voiceTiming": [
+    "0-5 seconds: narration section",
+    "5-10 seconds: narration section"
+  ],
+  "brollIdeas": [
+    "Relevant B-roll idea",
+    "Relevant B-roll idea"
+  ],
+  "editingNotes": "Editing style, pacing, captions and transitions.",
+  "musicStyle": "Recommended background music style."
 }
+
+Rules:
+- Do not return Markdown.
+- Do not use code fences.
+- Return JSON only.
+- All array values must be strings.
+- Keep the plan aligned with the supplied script.
+- Use short, practical production instructions.
+- Adapt the pacing and format to ${platform}.
 `;
 }
-'@ | Set-Content -Encoding UTF8 .\src\lib\ai\prompts\video.ts
