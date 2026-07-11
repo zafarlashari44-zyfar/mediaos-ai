@@ -1,13 +1,24 @@
 import { parseAIJson } from "../parser";
 import { researchPrompt } from "../prompts/research";
 import { generateAIText } from "../provider";
-import { ResearchResult } from "../types";
+import type { ResearchResult } from "../types";
 
 export async function researchWorker(
   title: string,
   niche: string,
   platform: string
 ): Promise<ResearchResult> {
-  const text = await generateAIText(researchPrompt(title, niche, platform));
-  return parseAIJson<ResearchResult>(text);
+  if (!title.trim()) {
+    throw new Error("Research title is required.");
+  }
+
+  const prompt = researchPrompt(
+    title.trim(),
+    niche.trim() || "General",
+    platform.trim() || "YouTube"
+  );
+
+  const responseText = await generateAIText(prompt);
+
+  return parseAIJson<ResearchResult>(responseText);
 }

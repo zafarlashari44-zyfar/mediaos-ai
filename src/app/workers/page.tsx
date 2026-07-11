@@ -85,43 +85,63 @@ export default function WorkersPage() {
   }
 
   async function runResearch(item: ContentItem) {
-    try {
-      setError("");
-      setRunningId(item.id);
+  try {
+    setError("");
+    setRunningId(item.id);
 
-      const result = await callAIWorker<ResearchResult>("research", {
-        title: item.title,
-        niche: item.niche || "General",
-        platform: item.platform || "Social media",
-      });
+    const response = await callAIWorker<{
+      success: boolean;
+      research: ResearchResult;
+    }>("research", {
+      title: item.title,
+      niche: item.niche || "General",
+      platform: item.platform || "Social media",
+    });
 
-      const updated = await updateContentItem(item.id, {
-        stage: "research",
-        status: "researched",
-        research_notes: [
-          result.research,
-          "",
-          "Key Points:",
-          ...result.keyPoints.map((point) => `- ${point}`),
-          "",
-          "Sources:",
-          ...result.sources.map((source) => `- ${source}`),
-        ].join("\n"),
-        score: item.score ?? 80,
-      });
+    const result = response.research;
 
-      setItems((current) =>
-        current.map((contentItem) =>
-          contentItem.id === item.id ? updated : contentItem
-        )
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Research worker failed.");
-    } finally {
-      setRunningId(null);
+    if (!result) {
+      throw new Error("Research worker returned no data.");
     }
-  }
 
+    const keyPoints = Array.isArray(result.keyPoints)
+      ? result.keyPoints
+      : [];
+
+    const sources = Array.isArray(result.sources)
+      ? result.sources
+      : [];
+
+    const updated = await updateContentItem(item.id, {
+      stage: "research",
+      status: "researched",
+      research_notes: [
+        result.research ?? "",
+        "",
+        "Key Points:",
+        ...keyPoints.map((point) => `- ${point}`),
+        "",
+        "Sources:",
+        ...sources.map((source) => `- ${source}`),
+      ].join("\n"),
+      score: item.score ?? 80,
+    });
+
+    setItems((current) =>
+      current.map((contentItem) =>
+        contentItem.id === item.id ? updated : contentItem
+      )
+    );
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Research worker failed."
+    );
+  } finally {
+    setRunningId(null);
+  }
+}
   async function runScriptWriter(item: ContentItem) {
     try {
       setError("");
