@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import AppShell from "@/components/layout/AppShell";
+import type { ScenePlan } from "@/lib/ai/scene-types";
 import {
   type ContentItem,
   getContentItems,
 } from "@/services/content";
-import type { ScenePlan } from "@/lib/ai/scene-types";
 
 type SceneApiResponse = {
   success?: boolean;
@@ -15,10 +15,18 @@ type SceneApiResponse = {
   item?: ContentItem;
 };
 
+type VoiceApiResponse = {
+  success?: boolean;
+  error?: string;
+  voiceoverUrl?: string;
+  item?: ContentItem;
+};
+
 export default function VideosPage() {
   const [items, setItems] = useState<ContentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [runningSceneId, setRunningSceneId] = useState<string | null>(null);
+  const [runningVoiceId, setRunningVoiceId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const loadVideos = useCallback(async () => {
@@ -52,7 +60,7 @@ export default function VideosPage() {
     void loadVideos();
   }, [loadVideos]);
 
-  async function generateScenes(item: ContentItem) {
+  async function generateScenes(item: ContentItem): Promise<void> {
     if (!item.script?.trim()) {
       setError("Generate a script before creating scenes.");
       return;
@@ -80,7 +88,10 @@ export default function VideosPage() {
         );
       }
 
-      if (!result.item || !result.scenePlan) {
+      const updatedItem = result.item;
+      const scenePlan = result.scenePlan;
+
+      if (!updatedItem || !scenePlan) {
         throw new Error(
           "Scene Planner returned an incomplete response."
         );
@@ -91,8 +102,8 @@ export default function VideosPage() {
           currentItem.id === item.id
             ? {
                 ...currentItem,
-                ...result.item,
-                scene_plan: result.scenePlan ?? null,
+                ...updatedItem,
+                scene_plan: scenePlan,
               }
             : currentItem
         )
@@ -108,10 +119,75 @@ export default function VideosPage() {
     }
   }
 
+  async function generateVoiceover(
+    item: ContentItem
+  ): Promise<void> {
+    if (!item.script?.trim() && !item.scene_plan) {
+      setError(
+        "Generate a script or scene plan before creating a voiceover."
+      );
+      return;
+    }
+
+    try {
+      setError("");
+      setRunningVoiceId(item.id);
+
+      const response = await fetch("/api/media/voice", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          itemId: item.id,
+          voice: "af_heart",
+          speed: 1,
+        }),
+      });
+
+      const result = (await response.json()) as VoiceApiResponse;
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || "Voiceover generation failed."
+        );
+      }
+
+      const updatedItem = result.item;
+      const voiceoverUrl = result.voiceoverUrl;
+
+      if (!updatedItem || !voiceoverUrl) {
+        throw new Error(
+          "Voice engine returned an incomplete response."
+        );
+      }
+
+      setItems((currentItems) =>
+        currentItems.map((currentItem) =>
+          currentItem.id === item.id
+            ? {
+                ...currentItem,
+                ...updatedItem,
+                voiceover_url: voiceoverUrl,
+              }
+            : currentItem
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Voiceover generation failed."
+      );
+    } finally {
+      setRunningVoiceId(null);
+    }
+  }
+
   return (
     <AppShell>
       <section className="p-6 md:p-10">
-        <div>
+        <header>
           <p className="text-sm font-medium uppercase tracking-[0.3em] text-zinc-500">
             Media Production
           </p>
@@ -124,7 +200,7 @@ export default function VideosPage() {
             Convert completed scripts into scenes, voiceovers, visuals,
             captions, and final videos.
           </p>
-        </div>
+        </header>
 
         {error && (
           <div className="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
@@ -149,11 +225,10 @@ export default function VideosPage() {
                 const isGeneratingScenes =
                   runningSceneId === item.id;
 
-                const scenes = Array.isArray(
-                  item.scene_plan?.scenes
-                )
-                  ? item.scene_plan.scenes
-                  : [];
+                const isGeneratingVoice =
+                  runningVoiceId === item.id;
+
+                const scenes = item.scene_plan?.scenes ?? [];
 
                 return (
                   <article
@@ -180,8 +255,14 @@ export default function VideosPage() {
                     <div className="mt-6 grid gap-3 sm:grid-cols-2">
                       <button
                         type="button"
-                        disabled={!item.script || isGeneratingScenes}
-                        onClick={() => void generateScenes(item)}
+                        disabled={
+                          !item.script?.trim() ||
+                          isGeneratingScenes ||
+                          isGeneratingVoice
+                        }
+                        onClick={() => {
+                          void generateScenes(item);
+                        }}
                         className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {isGeneratingScenes
@@ -193,10 +274,22 @@ export default function VideosPage() {
 
                       <button
                         type="button"
-                        disabled={!item.script}
+                        disabled={
+                          (!item.script?.trim() &&
+                            !item.scene_plan) ||
+                          isGeneratingVoice ||
+                          isGeneratingScenes
+                        }
+                        onClick={() => {
+                          void generateVoiceover(item);
+                        }}
                         className="rounded-xl border border-zinc-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        Generate Voiceover
+                        {isGeneratingVoice
+                          ? "Generating Voiceover..."
+                          : item.voiceover_url
+                            ? "Regenerate Voiceover"
+                            : "Generate Voiceover"}
                       </button>
                     </div>
 
@@ -210,7 +303,11 @@ export default function VideosPage() {
 
                             <p className="mt-1 text-sm text-zinc-500">
                               {scenes.length} scenes •{" "}
-                              {item.scene_plan.totalDurationSeconds} seconds
+                              {
+                                item.scene_plan
+                                  .totalDurationSeconds
+                              }{" "}
+                              seconds
                             </p>
                           </div>
 
@@ -225,9 +322,9 @@ export default function VideosPage() {
                           </p>
                         ) : (
                           <div className="mt-5 grid gap-4 xl:grid-cols-2">
-                            {scenes.map((scene, index) => (
+                            {scenes.map((scene) => (
                               <div
-                                key={`${item.id}-scene-${scene.id}-${index}`}
+                                key={`${item.id}-scene-${scene.id}`}
                                 className="rounded-xl border border-zinc-800 bg-zinc-950 p-5"
                               >
                                 <div className="flex items-center justify-between gap-4">
@@ -274,15 +371,22 @@ export default function VideosPage() {
                     )}
 
                     {item.voiceover_url && (
-                      <div className="mt-8">
-                        <p className="mb-3 text-sm font-medium text-zinc-300">
-                          Voiceover
-                        </p>
+                      <div className="mt-8 rounded-xl border border-zinc-800 bg-zinc-950 p-5">
+                        <div className="flex items-center justify-between gap-4">
+                          <p className="text-sm font-medium text-zinc-300">
+                            Voiceover
+                          </p>
+
+                          <span className="rounded-full bg-green-500/10 px-3 py-1 text-xs font-medium text-green-400">
+                            Ready
+                          </span>
+                        </div>
 
                         <audio
+                          key={item.voiceover_url}
                           controls
                           preload="metadata"
-                          className="w-full"
+                          className="mt-4 w-full"
                           src={item.voiceover_url}
                         >
                           Your browser does not support audio playback.
@@ -302,7 +406,7 @@ export default function VideosPage() {
 
 type SceneFieldProps = {
   label: string;
-  value: string;
+  value: string | null | undefined;
 };
 
 function SceneField({
