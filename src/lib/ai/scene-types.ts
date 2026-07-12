@@ -3,6 +3,7 @@ export type PlannedScene = {
   durationSeconds: number;
   narration: string;
   imagePrompt: string;
+  imageUrl?: string | null;
   caption: string;
   cameraMovement: string;
   transition: string;

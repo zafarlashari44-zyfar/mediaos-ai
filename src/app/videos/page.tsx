@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import AppShell from "@/components/layout/AppShell";
 import type { ScenePlan } from "@/lib/ai/scene-types";
@@ -22,11 +23,28 @@ type VoiceApiResponse = {
   item?: ContentItem;
 };
 
+type ImageApiResponse = {
+  success?: boolean;
+  error?: string;
+  imageUrl?: string;
+  sceneId?: number;
+  scenePlan?: ScenePlan;
+  item?: ContentItem;
+};
+
 export default function VideosPage() {
   const [items, setItems] = useState<ContentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [runningSceneId, setRunningSceneId] = useState<string | null>(null);
-  const [runningVoiceId, setRunningVoiceId] = useState<string | null>(null);
+
+  const [runningSceneId, setRunningSceneId] =
+    useState<string | null>(null);
+
+  const [runningVoiceId, setRunningVoiceId] =
+    useState<string | null>(null);
+
+  const [runningImageKey, setRunningImageKey] =
+    useState<string | null>(null);
+
   const [error, setError] = useState("");
 
   const loadVideos = useCallback(async () => {
@@ -60,7 +78,9 @@ export default function VideosPage() {
     void loadVideos();
   }, [loadVideos]);
 
-  async function generateScenes(item: ContentItem): Promise<void> {
+  async function generateScenes(
+    item: ContentItem
+  ): Promise<void> {
     if (!item.script?.trim()) {
       setError("Generate a script before creating scenes.");
       return;
@@ -80,7 +100,8 @@ export default function VideosPage() {
         }),
       });
 
-      const result = (await response.json()) as SceneApiResponse;
+      const result =
+        (await response.json()) as SceneApiResponse;
 
       if (!response.ok) {
         throw new Error(
@@ -88,10 +109,7 @@ export default function VideosPage() {
         );
       }
 
-      const updatedItem = result.item;
-      const scenePlan = result.scenePlan;
-
-      if (!updatedItem || !scenePlan) {
+      if (!result.item || !result.scenePlan) {
         throw new Error(
           "Scene Planner returned an incomplete response."
         );
@@ -102,8 +120,8 @@ export default function VideosPage() {
           currentItem.id === item.id
             ? {
                 ...currentItem,
-                ...updatedItem,
-                scene_plan: scenePlan,
+                ...result.item,
+                scene_plan: result.scenePlan ?? null,
               }
             : currentItem
         )
@@ -145,7 +163,8 @@ export default function VideosPage() {
         }),
       });
 
-      const result = (await response.json()) as VoiceApiResponse;
+      const result =
+        (await response.json()) as VoiceApiResponse;
 
       if (!response.ok) {
         throw new Error(
@@ -153,10 +172,7 @@ export default function VideosPage() {
         );
       }
 
-      const updatedItem = result.item;
-      const voiceoverUrl = result.voiceoverUrl;
-
-      if (!updatedItem || !voiceoverUrl) {
+      if (!result.item || !result.voiceoverUrl) {
         throw new Error(
           "Voice engine returned an incomplete response."
         );
@@ -167,8 +183,8 @@ export default function VideosPage() {
           currentItem.id === item.id
             ? {
                 ...currentItem,
-                ...updatedItem,
-                voiceover_url: voiceoverUrl,
+                ...result.item,
+                voiceover_url: result.voiceoverUrl ?? null,
               }
             : currentItem
         )
@@ -181,6 +197,64 @@ export default function VideosPage() {
       );
     } finally {
       setRunningVoiceId(null);
+    }
+  }
+
+  async function generateSceneImage(
+    item: ContentItem,
+    sceneId: number
+  ): Promise<void> {
+    const imageKey = `${item.id}-${sceneId}`;
+
+    try {
+      setError("");
+      setRunningImageKey(imageKey);
+
+      const response = await fetch("/api/media/images", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          itemId: item.id,
+          sceneId,
+        }),
+      });
+
+      const result =
+        (await response.json()) as ImageApiResponse;
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || "Scene image generation failed."
+        );
+      }
+
+      if (!result.item || !result.scenePlan) {
+        throw new Error(
+          "Image generator returned an incomplete response."
+        );
+      }
+
+      setItems((currentItems) =>
+        currentItems.map((currentItem) =>
+          currentItem.id === item.id
+            ? {
+                ...currentItem,
+                ...result.item,
+                scene_plan: result.scenePlan ?? null,
+              }
+            : currentItem
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Scene image generation failed."
+      );
+    } finally {
+      setRunningImageKey(null);
     }
   }
 
@@ -197,8 +271,8 @@ export default function VideosPage() {
           </h1>
 
           <p className="mt-3 max-w-2xl text-zinc-400">
-            Convert completed scripts into scenes, voiceovers, visuals,
-            captions, and final videos.
+            Convert completed scripts into scenes, voiceovers,
+            visuals, captions, and final videos.
           </p>
         </header>
 
@@ -228,7 +302,8 @@ export default function VideosPage() {
                 const isGeneratingVoice =
                   runningVoiceId === item.id;
 
-                const scenes = item.scene_plan?.scenes ?? [];
+                const scenes =
+                  item.scene_plan?.scenes ?? [];
 
                 return (
                   <article
@@ -322,49 +397,95 @@ export default function VideosPage() {
                           </p>
                         ) : (
                           <div className="mt-5 grid gap-4 xl:grid-cols-2">
-                            {scenes.map((scene) => (
-                              <div
-                                key={`${item.id}-scene-${scene.id}`}
-                                className="rounded-xl border border-zinc-800 bg-zinc-950 p-5"
-                              >
-                                <div className="flex items-center justify-between gap-4">
-                                  <h4 className="font-semibold text-white">
-                                    Scene {scene.id}
-                                  </h4>
+                            {scenes.map((scene) => {
+                              const imageKey =
+                                `${item.id}-${scene.id}`;
 
-                                  <span className="rounded-full border border-zinc-800 px-3 py-1 text-xs text-zinc-400">
-                                    {scene.durationSeconds}s
-                                  </span>
+                              const isGeneratingImage =
+                                runningImageKey === imageKey;
+
+                              return (
+                                <div
+                                  key={imageKey}
+                                  className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950"
+                                >
+                                  {scene.imageUrl && (
+                                    <div className="relative aspect-[9/16] w-full overflow-hidden bg-black">
+                                      <Image
+                                        src={scene.imageUrl}
+                                        alt={`Scene ${scene.id} visual`}
+                                        fill
+                                        sizes="(max-width: 1280px) 100vw, 50vw"
+                                        className="object-cover"
+                                      />
+                                    </div>
+                                  )}
+
+                                  <div className="p-5">
+                                    <div className="flex items-center justify-between gap-4">
+                                      <h4 className="font-semibold text-white">
+                                        Scene {scene.id}
+                                      </h4>
+
+                                      <span className="rounded-full border border-zinc-800 px-3 py-1 text-xs text-zinc-400">
+                                        {scene.durationSeconds}s
+                                      </span>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        isGeneratingImage ||
+                                        isGeneratingScenes ||
+                                        isGeneratingVoice
+                                      }
+                                      onClick={() => {
+                                        void generateSceneImage(
+                                          item,
+                                          scene.id
+                                        );
+                                      }}
+                                      className="mt-4 w-full rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+                                    >
+                                      {isGeneratingImage
+                                        ? "Generating Image..."
+                                        : scene.imageUrl
+                                          ? "Regenerate Image"
+                                          : "Generate Image"}
+                                    </button>
+
+                                    <SceneField
+                                      label="Narration"
+                                      value={scene.narration}
+                                    />
+
+                                    <SceneField
+                                      label="Image prompt"
+                                      value={scene.imagePrompt}
+                                    />
+
+                                    <SceneField
+                                      label="Caption"
+                                      value={scene.caption}
+                                    />
+
+                                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                      <SceneField
+                                        label="Camera"
+                                        value={
+                                          scene.cameraMovement
+                                        }
+                                      />
+
+                                      <SceneField
+                                        label="Transition"
+                                        value={scene.transition}
+                                      />
+                                    </div>
+                                  </div>
                                 </div>
-
-                                <SceneField
-                                  label="Narration"
-                                  value={scene.narration}
-                                />
-
-                                <SceneField
-                                  label="Image prompt"
-                                  value={scene.imagePrompt}
-                                />
-
-                                <SceneField
-                                  label="Caption"
-                                  value={scene.caption}
-                                />
-
-                                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                                  <SceneField
-                                    label="Camera"
-                                    value={scene.cameraMovement}
-                                  />
-
-                                  <SceneField
-                                    label="Transition"
-                                    value={scene.transition}
-                                  />
-                                </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </div>
