@@ -4,7 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 export type AIProvider = "openai" | "gemini" | "xai";
 
 export const AI_PROVIDER = (
-  process.env.AI_PROVIDER || "xai"
+  process.env.AI_PROVIDER || "gemini"
 ) as AIProvider;
 
 export const OPENAI_MODEL =
@@ -167,7 +167,10 @@ export async function generateAIText(
         ? error.message
         : "Unknown AI provider error.";
 
-    console.error(`AI generation failed using ${AI_PROVIDER}:`, error);
+    console.error(
+      `AI generation failed using ${AI_PROVIDER}:`,
+      error
+    );
 
     throw new Error(
       `${AI_PROVIDER.toUpperCase()} generation failed: ${message}`

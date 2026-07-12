@@ -69,3 +69,20 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Python environments
+.venv/
+.venv-*/
+__pycache__/
+*.pyc
+
+# Generated media
+public/generated/
+voice-engine/output/
+
+
+.venv-kokoro/
+.venv-*/
+public/generated/
+voice-engine/output/
+__pycache__/
+*.pyc

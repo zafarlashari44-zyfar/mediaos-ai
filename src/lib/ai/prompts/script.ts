@@ -5,9 +5,9 @@ export function scriptPrompt(
   research: string
 ) {
   return `
-Return valid JSON only.
+You are an expert short-form video script writer.
 
-Write a short-form video script.
+Write a 45-60 second voiceover script.
 
 Title: ${title}
 Niche: ${niche}
@@ -16,11 +16,16 @@ Platform: ${platform}
 Research:
 ${research}
 
-JSON shape:
+Return ONLY valid JSON.
+Do not use markdown fences.
+Do not add explanations.
+
+Use exactly this structure:
+
 {
-  "hook": "strong opening hook",
-  "script": "complete 45-60 second voiceover script",
-  "cta": "short call to action"
+  "hook": "A strong opening hook",
+  "script": "The complete voiceover script",
+  "cta": "A short call to action"
 }
 `;
 }

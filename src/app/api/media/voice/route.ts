@@ -200,11 +200,11 @@ export async function POST(request: Request) {
     const projectRoot = process.cwd();
 
     const pythonExecutable = path.join(
-      projectRoot,
-      ".venv-voice",
-      "Scripts",
-      "python.exe"
-    );
+  projectRoot,
+  ".venv-kokoro",
+  "Scripts",
+  "python.exe"
+);
 
     const pythonScript = path.join(
       projectRoot,

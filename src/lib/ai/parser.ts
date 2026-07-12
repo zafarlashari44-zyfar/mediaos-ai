@@ -1,13 +1,46 @@
 export function parseAIJson<T>(value: string): T {
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    const match = value.match(/\{[\s\S]*\}/);
+  const cleaned = value
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
 
-    if (!match) {
-      throw new Error("AI response was not valid JSON.");
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    const objectStart = cleaned.indexOf("{");
+    const objectEnd = cleaned.lastIndexOf("}");
+
+    if (objectStart !== -1 && objectEnd > objectStart) {
+      const jsonObject = cleaned.slice(objectStart, objectEnd + 1);
+
+      try {
+        return JSON.parse(jsonObject) as T;
+      } catch {
+        throw new Error(
+          `AI returned malformed JSON: ${cleaned.slice(0, 300)}`
+        );
+      }
     }
 
-    return JSON.parse(match[0]) as T;
+    const arrayStart = cleaned.indexOf("[");
+    const arrayEnd = cleaned.lastIndexOf("]");
+
+    if (arrayStart !== -1 && arrayEnd > arrayStart) {
+      const jsonArray = cleaned.slice(arrayStart, arrayEnd + 1);
+
+      try {
+        return JSON.parse(jsonArray) as T;
+      } catch {
+        throw new Error(
+          `AI returned malformed JSON: ${cleaned.slice(0, 300)}`
+        );
+      }
+    }
+
+    throw new Error(
+      `AI response did not contain valid JSON: ${cleaned.slice(0, 300)}`
+    );
   }
 }

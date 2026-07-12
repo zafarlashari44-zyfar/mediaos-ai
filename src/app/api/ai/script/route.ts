@@ -1,30 +1,72 @@
 import { NextResponse } from "next/server";
 import { scriptWorker } from "@/lib/ai/workers/script";
 
-export async function POST(req: Request) {
+export async function POST(request: Request) {
   try {
-    const { title, niche, platform, research } = await req.json();
+    const body = await request.json();
 
-    if (!title || typeof title !== "string") {
-      return NextResponse.json({ error: "Missing title." }, { status: 400 });
+    const title =
+      typeof body.title === "string" ? body.title.trim() : "";
+
+    const niche =
+      typeof body.niche === "string"
+        ? body.niche.trim()
+        : "General";
+
+    const platform =
+      typeof body.platform === "string"
+        ? body.platform.trim()
+        : "YouTube";
+
+    const research =
+      typeof body.research === "string"
+        ? body.research.trim()
+        : "";
+
+    if (!title) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Title is required.",
+        },
+        { status: 400 }
+      );
     }
 
-    if (!research || typeof research !== "string") {
-      return NextResponse.json({ error: "Missing research." }, { status: 400 });
+    if (!research) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Research is required.",
+        },
+        { status: 400 }
+      );
     }
 
-    const result = await scriptWorker(
+    const script = await scriptWorker(
       title,
-      niche || "General",
-      platform || "Social media",
+      niche,
+      platform,
       research
     );
 
-    return NextResponse.json(result);
+    return NextResponse.json({
+      success: true,
+      script,
+    });
   } catch (error) {
-    console.error("Script API error:", error);
+    console.error("SCRIPT API FULL ERROR:", error);
+
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Script generation failed.";
+
     return NextResponse.json(
-      { error: "Script generation failed." },
+      {
+        success: false,
+        error: message,
+      },
       { status: 500 }
     );
   }
